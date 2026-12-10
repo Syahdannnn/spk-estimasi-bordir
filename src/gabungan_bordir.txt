@@ -1,0 +1,244 @@
+package com.syahdan.spkbordir;
+
+import com.syahdan.spkbordir.exception.BordirException;
+import com.syahdan.spkbordir.model.MesinBordir;
+import com.syahdan.spkbordir.model.PesananBordir;
+import com.syahdan.spkbordir.model.PesananExpress;
+import com.syahdan.spkbordir.model.PesananReguler;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class MainTest {
+    public static void main(String[] args) {
+        System.out.println("=== UJI COBA MODEL & ESTIMASI PRODUKSI BORDIR ===");
+
+        // 1. Mesin 1 head dan 8 head
+        MesinBordir mesin1Head = new MesinBordir("MSN-01", "Mesin 1-Head", 1, 750);
+        MesinBordir mesin8Head = new MesinBordir("MSN-02", "Mesin 8-Head", 8, 800);
+        List<PesananBordir> daftarPesanan = new ArrayList<>();
+
+        try {
+            // 2. Tambah data pesanan (Polimorfisme: Reguler & Express dalam satu List)
+            daftarPesanan.add(new PesananReguler("ORD-01", "SMA Negeri 1", 12000, 30, 5, 4, mesin1Head));
+            daftarPesanan.add(new PesananExpress("ORD-02", "Konveksi Maju", 8500, 15, 2, 3, mesin8Head));
+            daftarPesanan.add(new PesananReguler("ORD-03", "Toko Seragam Jaya", 20000, 60, 7, 6, mesin1Head));
+            daftarPesanan.add(new PesananExpress("ORD-04", "Komunitas Motor", 15000, 12, 1, 5, mesin8Head));
+
+            // 3. Urutkan dari estimasi waktu tercepat (Lambda + Comparator, tanpa instanceof)
+            daftarPesanan.sort(Comparator.comparingDouble(p -> {
+                try {
+                    return p.hitungEstimasiMenit();
+                } catch (BordirException e) {
+                    return Double.MAX_VALUE;
+                }
+            }));
+
+           // 4. Tampilkan hasil perhitungan
+            for (PesananBordir p : daftarPesanan) {
+                System.out.printf("[%s - %s] %s | %d pcs | %d stitch | Mesin: %s -> Estimasi: %s%n",
+                        p.getKodePesanan(),
+                        p.getJenisLayanan(),
+                        p.getNamaPelanggan(),
+                        p.getJumlahPcs(),
+                        p.getJumlahStitch(),
+                        p.getMesin().getNamaMesin(),
+                        p.getFormatWaktuProduksi());
+            }
+
+            // 5. Uji coba Custom Exception (input salah: stitch 0)
+            System.out.println("\n=== UJI VALIDASI EXCEPTION ===");
+            PesananBordir pesananSalah = new PesananReguler("ORD-99", "Test Error", 0, 10, 3, 2, mesin1Head);
+            daftarPesanan.add(pesananSalah);
+
+        } catch (BordirException e) {
+            System.out.println("Berhasil menangkap error: " + e.getMessage());
+        }
+    }
+}
+package com.syahdan.spkbordir.exception;
+
+public class BobotKriteriaTidakValidException extends BordirException {
+    public BobotKriteriaTidakValidException(String pesan) {
+        super("Bobot Kriteria Salah: " + pesan);
+    }
+}
+package com.syahdan.spkbordir.exception;
+
+public class BordirException extends Exception {
+    public BordirException(String pesan) {
+        super(pesan);
+    }
+}
+package com.syahdan.spkbordir.exception;
+
+public class DataPesananTidakValidException extends BordirException {
+    public DataPesananTidakValidException(String pesan) {
+        super("Data Pesanan Tidak Valid: " + pesan);
+    }
+}
+package com.syahdan.spkbordir.exception;
+
+public class KapasitasMesinException extends BordirException {
+    public KapasitasMesinException(String pesan) {
+        super("Kendala Mesin Bordir: " + pesan);
+    }
+}
+package com.syahdan.spkbordir.model;
+
+import com.syahdan.spkbordir.exception.KapasitasMesinException;
+
+public interface EstimasiProduksi {
+    double hitungEstimasiMenit() throws KapasitasMesinException;
+    String getJenisLayanan();
+}
+package com.syahdan.spkbordir.model;
+
+public class MesinBordir {
+    private String kodeMesin;
+    private String namaMesin;
+    private int jumlahHead;
+    private int rpmStandar;
+
+    public MesinBordir(String kodeMesin, String namaMesin, int jumlahHead, int rpmStandar) {
+        this.kodeMesin = kodeMesin;
+        this.namaMesin = namaMesin;
+        this.jumlahHead = jumlahHead;
+        this.rpmStandar = rpmStandar;
+    }
+
+    public String getKodeMesin() { return kodeMesin; }
+    public String getNamaMesin() { return namaMesin; }
+    public int getJumlahHead() { return jumlahHead; }
+    public int getRpmStandar() { return rpmStandar; }
+
+    @Override
+    public String toString() {
+        return namaMesin + " (" + jumlahHead + " Head, " + rpmStandar + " RPM)";
+    }
+}
+package com.syahdan.spkbordir.model;
+
+import com.syahdan.spkbordir.exception.DataPesananTidakValidException;
+import com.syahdan.spkbordir.exception.KapasitasMesinException;
+
+public abstract class PesananBordir implements EstimasiProduksi {
+    private String kodePesanan;
+    private String namaPelanggan;
+    private int jumlahStitch;
+    private int jumlahPcs;
+    private int deadlineHari;
+    private int jumlahWarna;
+    private MesinBordir mesin;
+
+    public PesananBordir(String kodePesanan, String namaPelanggan, int jumlahStitch,
+                         int jumlahPcs, int deadlineHari, int jumlahWarna, MesinBordir mesin)
+            throws DataPesananTidakValidException {
+        if (jumlahStitch <= 0 || jumlahPcs <= 0) {
+            throw new DataPesananTidakValidException("Jumlah stitch dan jumlah pcs harus lebih dari 0.");
+        }
+        if (deadlineHari <= 0) {
+            throw new DataPesananTidakValidException("Sisa deadline minimal 1 hari.");
+        }
+        if (jumlahWarna < 1 || jumlahWarna > 12) {
+            throw new DataPesananTidakValidException("Jumlah warna benang harus antara 1 sampai 12.");
+        }
+        this.kodePesanan = kodePesanan;
+        this.namaPelanggan = namaPelanggan;
+        this.jumlahStitch = jumlahStitch;
+        this.jumlahPcs = jumlahPcs;
+        this.deadlineHari = deadlineHari;
+        this.jumlahWarna = jumlahWarna;
+        this.mesin = mesin;
+    }
+
+    @Override
+    public abstract double hitungEstimasiMenit() throws KapasitasMesinException;
+
+    // Method baru untuk format lengkap Jam dan Menit
+    public String getFormatWaktuProduksi() throws KapasitasMesinException {
+        double totalMenit = hitungEstimasiMenit();
+        int jam = (int) (totalMenit / 60);
+        int sisaMenit = (int) Math.round(totalMenit % 60);
+
+        if (sisaMenit == 60) {
+            jam += 1;
+            sisaMenit = 0;
+        }
+
+        if (jam > 0) {
+            return String.format("%d jam %d menit (%.2f mnt)", jam, sisaMenit, totalMenit);
+        } else {
+            return String.format("%d menit (%.2f mnt)", sisaMenit, totalMenit);
+        }
+    }
+
+    public String getKodePesanan() { return kodePesanan; }
+    public String getNamaPelanggan() { return namaPelanggan; }
+    public int getJumlahStitch() { return jumlahStitch; }
+    public int getJumlahPcs() { return jumlahPcs; }
+    public int getDeadlineHari() { return deadlineHari; }
+    public int getJumlahWarna() { return jumlahWarna; }
+    public MesinBordir getMesin() { return mesin; }
+}
+package com.syahdan.spkbordir.model;
+
+import com.syahdan.spkbordir.exception.DataPesananTidakValidException;
+import com.syahdan.spkbordir.exception.KapasitasMesinException;
+
+public class PesananExpress extends PesananBordir {
+
+    public PesananExpress(String kodePesanan, String namaPelanggan, int jumlahStitch,
+                          int jumlahPcs, int deadlineHari, int jumlahWarna, MesinBordir mesin)
+            throws DataPesananTidakValidException {
+        super(kodePesanan, namaPelanggan, jumlahStitch, jumlahPcs, deadlineHari, jumlahWarna, mesin);
+    }
+
+    @Override
+    public double hitungEstimasiMenit() throws KapasitasMesinException {
+        if (getMesin() == null || getMesin().getJumlahHead() <= 0 || getMesin().getRpmStandar() <= 0) {
+            throw new KapasitasMesinException("Spesifikasi mesin bordir belum dipilih atau tidak valid.");
+        }
+        double jumlahBatch = Math.ceil((double) getJumlahPcs() / getMesin().getJumlahHead());
+        // Mode express menaikkan efisiensi RPM 10% dan persiapan benang lebih cepat
+        double rpmExpress = getMesin().getRpmStandar() * 1.10;
+        double waktuJahitMenit = (jumlahBatch * getJumlahStitch()) / rpmExpress;
+        double waktuGantiBenang = getJumlahWarna() * 1.0;
+        return Math.round((waktuJahitMenit + waktuGantiBenang) * 100.0) / 100.0;
+    }
+
+    @Override
+    public String getJenisLayanan() {
+        return "Express";
+    }
+}
+package com.syahdan.spkbordir.model;
+
+import com.syahdan.spkbordir.exception.DataPesananTidakValidException;
+import com.syahdan.spkbordir.exception.KapasitasMesinException;
+
+public class PesananReguler extends PesananBordir {
+
+    public PesananReguler(String kodePesanan, String namaPelanggan, int jumlahStitch,
+                          int jumlahPcs, int deadlineHari, int jumlahWarna, MesinBordir mesin)
+            throws DataPesananTidakValidException {
+        super(kodePesanan, namaPelanggan, jumlahStitch, jumlahPcs, deadlineHari, jumlahWarna, mesin);
+    }
+
+    @Override
+    public double hitungEstimasiMenit() throws KapasitasMesinException {
+        if (getMesin() == null || getMesin().getJumlahHead() <= 0 || getMesin().getRpmStandar() <= 0) {
+            throw new KapasitasMesinException("Spesifikasi mesin bordir belum dipilih atau tidak valid.");
+        }
+        // Jumlah putaran batch produksi berdasarkan jumlah head mesin
+        double jumlahBatch = Math.ceil((double) getJumlahPcs() / getMesin().getJumlahHead());
+        double waktuJahitMenit = (jumlahBatch * getJumlahStitch()) / getMesin().getRpmStandar();
+        double waktuGantiBenang = getJumlahWarna() * 2.0; // 2 menit per warna
+        return Math.round((waktuJahitMenit + waktuGantiBenang) * 100.0) / 100.0;
+    }
+
+    @Override
+    public String getJenisLayanan() {
+        return "Reguler";
+    }
+}
