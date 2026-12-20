@@ -17,19 +17,19 @@ public class MainSPKTest {
     public static void main(String[] args) {
         System.out.println("=== UJI COBA ESTIMASI & SPK PRIORITAS PRODUKSI BORDIR ===");
 
-        MesinBordir mesin1Head = new MesinBordir("MSN-01", "Mesin 1-Head", 1, 750);
-        MesinBordir mesin8Head = new MesinBordir("MSN-02", "Mesin 8-Head", 8, 800);
+        MesinBordir mesin1Head = new MesinBordir("MSN-01", "Mesin 1-Head", 1, 500);
+        MesinBordir mesin8Head = new MesinBordir("MSN-02", "Mesin 8-Head", 8, 400);
 
         List<PesananBordir> daftarPesanan = new ArrayList<>();
         List<KriteriaSPK> daftarKriteria = new ArrayList<>();
 
         try {
-            // 1. Minimal 5 Alternatif Pesanan (Syarat Kategori SPK 5.3)
-            daftarPesanan.add(new PesananReguler("ORD-01", "SMA Negeri 1", 12000, 30, 5, 4, mesin8Head));
-            daftarPesanan.add(new PesananExpress("ORD-02", "Konveksi Maju", 8500, 15, 2, 3, mesin1Head));
-            daftarPesanan.add(new PesananReguler("ORD-03", "Toko Seragam Jaya", 20000, 60, 7, 6, mesin8Head));
-            daftarPesanan.add(new PesananExpress("ORD-04", "Komunitas Motor", 15000, 12, 1, 5, mesin1Head));
-            daftarPesanan.add(new PesananReguler("ORD-05", "Koperasi Karyawan", 10000, 40, 4, 2, mesin8Head));
+            // 1. Minimal 5 Alternatif Pesanan (dengan namaBordir)
+            daftarPesanan.add(new PesananReguler("ORD-01", "SMA Negeri 1", "Logo Sekolah", 12000, 30, 5, 4, mesin8Head));
+            daftarPesanan.add(new PesananExpress("ORD-02", "Konveksi Maju", "Topi Komunitas", 8500, 15, 2, 3, mesin1Head));
+            daftarPesanan.add(new PesananReguler("ORD-03", "Toko Seragam Jaya", "Badge Seragam", 20000, 60, 7, 6, mesin8Head));
+            daftarPesanan.add(new PesananExpress("ORD-04", "Komunitas Motor", "Emblem Punggung", 15000, 12, 1, 5, mesin1Head));
+            daftarPesanan.add(new PesananReguler("ORD-05", "Koperasi Karyawan", "Logo Kemeja", 10000, 40, 4, 2, mesin8Head));
 
             // 2. Minimal 4 Kriteria Berbobot (Total bobot = 1.0)
             daftarKriteria.add(new KriteriaSPK("C1", "Estimasi Waktu Produksi", 0.30, "Cost"));
@@ -57,11 +57,12 @@ public class MainSPKTest {
         List<HasilPrioritas> hasil = metode.hitungPrioritas(pesanan, kriteria);
         for (HasilPrioritas h : hasil) {
             PesananBordir p = h.getPesanan();
-            System.out.printf("Peringkat #%d | [%s - %s] %s | Mesin: %s | Estimasi: %s | Skor: %.4f%n",
+            System.out.printf("Peringkat #%d | [%s - %s] %s (%s) | Mesin: %s | Estimasi: %s | Skor: %.4f%n",
                     h.getPeringkat(),
                     p.getKodePesanan(),
                     p.getJenisLayanan(),
                     p.getNamaPelanggan(),
+                    p.getNamaBordir(),
                     p.getMesin().getNamaMesin(),
                     p.getFormatWaktuProduksi(),
                     h.getNilaiPreferensi());

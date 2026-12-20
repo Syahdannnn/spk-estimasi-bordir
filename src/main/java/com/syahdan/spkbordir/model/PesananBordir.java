@@ -6,15 +6,19 @@ import com.syahdan.spkbordir.exception.KapasitasMesinException;
 public abstract class PesananBordir implements EstimasiProduksi {
     private String kodePesanan;
     private String namaPelanggan;
+    private String namaBordir;
     private int jumlahStitch;
     private int jumlahPcs;
     private int deadlineHari;
     private int jumlahWarna;
     private MesinBordir mesin;
 
-    public PesananBordir(String kodePesanan, String namaPelanggan, int jumlahStitch,
+    public PesananBordir(String kodePesanan, String namaPelanggan, String namaBordir, int jumlahStitch,
                          int jumlahPcs, int deadlineHari, int jumlahWarna, MesinBordir mesin)
             throws DataPesananTidakValidException {
+        if (namaBordir == null || namaBordir.trim().isEmpty()) {
+            throw new DataPesananTidakValidException("Nama bordiran wajib diisi.");
+        }
         if (jumlahStitch <= 0 || jumlahPcs <= 0) {
             throw new DataPesananTidakValidException("Jumlah stitch dan jumlah pcs harus lebih dari 0.");
         }
@@ -26,6 +30,7 @@ public abstract class PesananBordir implements EstimasiProduksi {
         }
         this.kodePesanan = kodePesanan;
         this.namaPelanggan = namaPelanggan;
+        this.namaBordir = namaBordir;
         this.jumlahStitch = jumlahStitch;
         this.jumlahPcs = jumlahPcs;
         this.deadlineHari = deadlineHari;
@@ -36,7 +41,20 @@ public abstract class PesananBordir implements EstimasiProduksi {
     @Override
     public abstract double hitungEstimasiMenit() throws KapasitasMesinException;
 
-    // Method baru untuk format lengkap Jam dan Menit
+    // Rumus dasar realistis untuk dipanggil di PesananReguler & PesananExpress
+    protected double hitungMenitDasarRealistis() throws KapasitasMesinException {
+        if (mesin == null || mesin.getJumlahHead() <= 0 || mesin.getRpmStandar() <= 0) {
+            throw new KapasitasMesinException("Spesifikasi mesin bordir belum dipilih atau tidak valid.");
+        }
+
+        int totalPutaran = (int) Math.ceil((double) jumlahPcs / mesin.getJumlahHead());
+        double menitJahitPerPutaran = (double) jumlahStitch / mesin.getRpmStandar();
+        double menitGantiWarna = jumlahWarna * 0.5;   // trim / ganti warna per putaran
+        double menitPasangLepas = 8.0;                // pasang–lepas frame / hooping per putaran
+
+        return totalPutaran * (menitJahitPerPutaran + menitGantiWarna + menitPasangLepas);
+    }
+
     public String getFormatWaktuProduksi() throws KapasitasMesinException {
         double totalMenit = hitungEstimasiMenit();
         int jam = (int) (totalMenit / 60);
@@ -56,6 +74,7 @@ public abstract class PesananBordir implements EstimasiProduksi {
 
     public String getKodePesanan() { return kodePesanan; }
     public String getNamaPelanggan() { return namaPelanggan; }
+    public String getNamaBordir() { return namaBordir; }
     public int getJumlahStitch() { return jumlahStitch; }
     public int getJumlahPcs() { return jumlahPcs; }
     public int getDeadlineHari() { return deadlineHari; }
